@@ -1,0 +1,34 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Dev Painkiller</title>
+<style>body{height:100vh;margin:0;background:radial-gradient(#fffdf6,#e8e3da);overflow:hidden;text-align:center;font:14px Arial;color:#656055}canvas{position:fixed;inset:0;cursor:grab}canvas:active{cursor:grabbing}div{position:fixed;top:82%;width:100%;height:7vh;background:radial-gradient(ellipse min(25vw,26vh) 3vh,#39261655,transparent);filter:blur(9px)}footer{position:fixed;bottom:4%;width:100%}button{font:inherit;padding:11px 19px;border-radius:30px;border:1px solid #3333;background:transparent;cursor:pointer}#pick{background:#292822;color:white}</style>
+<p style="margin-top:4vh">Drag to rotate · Scroll or pinch to zoom</p><div></div><canvas></canvas><footer><button id=pick>Change cover</button> <button id=homeBtn>Reset view</button><input hidden type=file id=upload accept="image/*"></footer>
+<script type=importmap>{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {coveredBook} from './jacket.mjs'
+function art(side,img){
+let c=document.createElement('canvas'),w=c.width=side===2?480:1200,h=c.height=1800,g=c.getContext('2d')
+if(img){let s=Math.min(w/img.width,h/img.height);g.fillStyle='#fff8e9';g.fillRect(0,0,w,h);g.drawImage(img,(w-img.width*s)/2,(h-img.height*s)/2,img.width*s,img.height*s)}
+let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
+let canvas=document.querySelector('canvas'),r=new T.WebGLRenderer({canvas,alpha:true,antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.1,100)
+let b=await coveredBook(),light=new T.DirectionalLight(0xfffaf0,2)
+light.position.set(-4,6,5);scene.add(b,light,new T.HemisphereLight(0xffffff,0xffeee0,1.8))
+let o=new OrbitControls(cam,canvas),busy=false
+o.enablePan=false;o.rotateSpeed=.65;o.minDistance=3.6
+o.addEventListener('start',()=>busy=true);o.addEventListener('end',()=>busy=false)
+function reset(){cam.position.set(-.39,-.14,1).setLength(8.35/Math.min(1,cam.aspect*1.4));o.maxDistance=cam.position.length()*2;o.update()}
+window.onresize=()=>{r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();reset()}
+window.onresize()
+canvas.ondblclick=homeBtn.onclick=reset
+pick.onclick=()=>upload.click()
+upload.onchange=async()=>{if(!upload.files.length)return
+let img=await createImageBitmap(upload.files[0]),m=b.getObjectByName('front').material[4]
+m.map.dispose();m.map=art(0,img);img.close();reset()}
+window.onkeydown=e=>{
+let p=new T.Spherical().setFromVector3(cam.position)
+switch(e.key){case 'ArrowRight':p.theta-=.15;break;case 'ArrowLeft':p.theta+=.15;break;case 'ArrowUp':p.phi-=.12;break;case 'ArrowDown':p.phi+=.12;break;case '+':case '=':p.radius*=.9;break;case '-':p.radius*=1.1;break;case 'Home':return reset();default:return}
+e.preventDefault();cam.position.setFromSpherical(p.makeSafe());o.update()}
+let reduced=matchMedia('(prefers-reduced-motion: reduce)')
+r.setAnimationLoop(t=>{if(!busy)b.position.y=reduced.matches?0:.045*Math.sin(t*.0015);o.update();r.render(scene,cam)})
+</script>
+
